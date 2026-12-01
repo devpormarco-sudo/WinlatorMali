@@ -144,6 +144,18 @@ android {
     compileSdk 34
     buildToolsVersion "35.0.0"
 
+    flavorDimensions "pkg"
+    productFlavors {
+        standard { dimension "pkg" }
+        antutu {
+            dimension "pkg"
+            applicationId "com.antutu.ABenchMark"
+        }
+        ludashi {
+            dimension "pkg"
+            applicationId "com.ludashi.benchmark"
+        }
+    }
     defaultConfig {
         applicationId "com.winlator.cmod"
         minSdkVersion 26
