@@ -3,28 +3,29 @@ on:
   push:
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
+      - name: Submodulo adrenotools
+        run: |
+          git submodule update --init --recursive -- app/src/main/cpp/adrenotools || true
+          if [ -z "$(ls -A app/src/main/cpp/adrenotools 2>/dev/null)" ]; then
+            rm -rf app/src/main/cpp/adrenotools
+            git clone --recursive https://github.com/Pipetto-crypto/libadrenotools.git app/src/main/cpp/adrenotools
+          fi
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
       - name: Licencas do SDK
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-      - uses: actions/cache@v4
-        with:
-          path: ~/mali.jks
-          key: mali-keystore-v1
       - name: Chave de assinatura
         run: |
-          [ -f ~/mali.jks ] || keytool -genkeypair -keystore ~/mali.jks -alias mali -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=MaliPlus"
+          keytool -genkeypair -keystore $HOME/mali.jks -alias mali -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=MaliPlus"
       - name: Compilar
         run: |
           D=$(dirname "$(find . -maxdepth 3 -name gradlew | head -1)")
@@ -32,17 +33,12 @@ jobs:
           chmod +x gradlew
           S="-Pandroid.injected.signing.store.file=$HOME/mali.jks -Pandroid.injected.signing.store.password=android -Pandroid.injected.signing.key.alias=mali -Pandroid.injected.signing.key.password=android"
           ./gradlew assembleRelease $S --no-daemon || ./gradlew assembleDebug --no-daemon
-      - name: Limpar APK sem assinatura
-        run: find . -name "*unsigned*.apk" -delete
       - name: Renomear APK
         run: |
-          A=$(find . -path "*/build/outputs/apk/*" -name "*.apk" | head -1)
-          mkdir -p dist
-          cp "$A" dist/WinlatorMaliPlus-1.1.apk
-      - uses: softprops/action-gh-release@v2
+          find . -name "*unsigned*.apk" -delete
+          mkdir -p out
+          cp "$(find . -path ./out -prune -o -name '*.apk' -print | head -1)" out/Winlator-Mali-Plus-1.1.apk
+      - uses: actions/upload-artifact@v4
         with:
-          tag_name: mali-plus-1.1-${{ github.run_number }}
-          name: Winlator Mali Plus 1.1 (build ${{ github.run_number }})
-          target_commitish: ${{ github.sha }}
-          prerelease: true
-          files: dist/WinlatorMaliPlus-1.1.apk
+          name: Winlator-Mali-Plus-1.1
+          path: out/Winlator-Mali-Plus-1.1.apk
