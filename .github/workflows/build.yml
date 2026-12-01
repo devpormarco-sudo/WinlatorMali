@@ -1,0 +1,43 @@
+name: Build
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Licencas do SDK
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+      - uses: actions/cache@v4
+        with:
+          path: ~/mali.jks
+          key: mali-keystore-v1
+      - name: Chave de assinatura
+        run: |
+          [ -f ~/mali.jks ] || keytool -genkeypair -keystore ~/mali.jks -alias mali -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=MaliPlus"
+      - name: Compilar
+        run: |
+          D=$(dirname "$(find . -maxdepth 3 -name gradlew | head -1)")
+          cd "$D"
+          chmod +x gradlew
+          S="-Pandroid.injected.signing.store.file=$HOME/mali.jks -Pandroid.injected.signing.store.password=android -Pandroid.injected.signing.key.alias=mali -Pandroid.injected.signing.key.password=android"
+          ./gradlew assembleRelease $S --no-daemon || ./gradlew assembleDebug --no-daemon
+      - name: Limpar APK sem assinatura
+        run: find . -name "*unsigned*.apk" -delete
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: mali-plus-1.1-${{ github.run_number }}
+          name: Winlator Mali Plus 1.1 (build ${{ github.run_number }})
+          target_commitish: ${{ github.sha }}
+          prerelease: true
+          files: "**/build/outputs/apk/**/*.apk"
