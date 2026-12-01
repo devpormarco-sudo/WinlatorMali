@@ -34,10 +34,15 @@ jobs:
           ./gradlew assembleRelease $S --no-daemon || ./gradlew assembleDebug --no-daemon
       - name: Limpar APK sem assinatura
         run: find . -name "*unsigned*.apk" -delete
+      - name: Renomear APK
+        run: |
+          A=$(find . -path "*/build/outputs/apk/*" -name "*.apk" | head -1)
+          mkdir -p dist
+          cp "$A" dist/WinlatorMaliPlus-1.1.apk
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: mali-plus-1.1-${{ github.run_number }}
           name: Winlator Mali Plus 1.1 (build ${{ github.run_number }})
           target_commitish: ${{ github.sha }}
           prerelease: true
-          files: "**/build/outputs/apk/**/*.apk"
+          files: dist/WinlatorMaliPlus-1.1.apk
